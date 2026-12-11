@@ -49,7 +49,7 @@ function plateSlot() {
   return figure;
 }
 
-export function renderSheet(host, options, selected, retainedPlate) {
+export function renderSheet(host, options, selected) {
   const edition = readEdition(options.edition);
   const measure = measures[options.measure];
   const wrapper = node('article', 'sheet');
@@ -67,7 +67,6 @@ export function renderSheet(host, options, selected, retainedPlate) {
   const end = node('footer', 'proof-end', edition.label);
   wrapper.append(end);
   host.replaceChildren(wrapper);
-  if (retainedPlate) wrapper.querySelector('#plate-holder').replaceChildren(retainedPlate);
   return wrapper;
 }
 

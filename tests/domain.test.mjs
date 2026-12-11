@@ -71,6 +71,28 @@ test('paper files preserve quotation text and review requires a usable sample', 
   assert.equal(checkRead({ startedAt: 0, events: [] }, 699).pass, false);
 });
 
+test('paper distinguishes decoded, pending, and foreign plates for the sealed edition', () => {
+  const record = sampleRecord();
+  const image = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+  assert.match(proofHtml(record), /此取样无图版。/);
+  const pending = structuredClone(record);
+  pending.proof.edition = 'revised';
+  pending.proof.plate = { status: 'pending', edition: 'revised', plate: 'tide', stage: 'loading' };
+  assert.match(proofHtml(pending), /待补图/);
+  assert.doesNotMatch(proofHtml(pending), /无图版/);
+  const decoded = structuredClone(record);
+  decoded.proof.plate = { status: 'decoded', edition: 'morning', plate: 'fog', source: '/plates/fog.svg', dimensions: [690, 315], image };
+  const decodedHtml = proofHtml(decoded);
+  assert.match(decodedHtml, /<figure>/);
+  assert.match(decodedHtml, /晨刊初校 · fog · 690 × 315 · \/plates\/fog\.svg/);
+  const foreign = structuredClone(record);
+  foreign.proof.edition = 'revised';
+  foreign.proof.plate = { status: 'decoded', edition: 'morning', plate: 'fog', source: '/plates/fog.svg', dimensions: [690, 315], image };
+  const foreignHtml = proofHtml(foreign);
+  assert.match(foreignHtml, /较早请求/);
+  assert.doesNotMatch(foreignHtml, /<figure>/);
+});
+
 test('closed sample comparison associates conditions and geometry from each record', () => {
   const left = sampleRecord();
   const right = structuredClone(left);

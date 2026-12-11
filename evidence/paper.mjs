@@ -14,12 +14,23 @@ function formatList(items, render) {
   return items.length ? '<ul>' + items.map(item => '<li>' + render(item) + '</li>').join('') + '</ul>' : '<p>无登记项目</p>';
 }
 
-function picture(plate) {
-  if (!plate?.image || !/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+$/.test(plate.image)) {
-    return '<p>此取样无图版。</p>';
+function picture(plate, proofEdition) {
+  if (plate?.status === 'pending') {
+    const edition = plate.edition ? readEdition(plate.edition).label : '当前版次';
+    const reason = plate.stage === 'failed' ? '读取失败' : '尚未读出';
+    return '<p>此取样待补图 · 封存时' + escape(edition) + '的图版' + reason + '，交接前需补取当前版图版。</p>';
   }
-  return '<figure><img src="' + escape(plate.image) + '" alt="' + escape(plate.plate) + '">'
-    + '<figcaption>' + escape(plate.plate) + ' · ' + escape(plate.dimensions.join(' × ')) + '</figcaption></figure>';
+  if (plate?.image && /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+$/.test(plate.image)) {
+    if (plate.edition && proofEdition && plate.edition !== proofEdition) {
+      return '<p>此取样附带的图版来自「' + escape(readEdition(plate.edition).label)
+        + '」的较早请求，不能作为当前版次的图版交接。</p>';
+    }
+    const origin = plate.edition ? readEdition(plate.edition).label + ' · ' : '';
+    const source = plate.source ? ' · ' + plate.source : '';
+    return '<figure><img src="' + escape(plate.image) + '" alt="' + escape(plate.plate) + '">'
+      + '<figcaption>' + escape(origin + plate.plate + ' · ' + plate.dimensions.join(' × ') + source) + '</figcaption></figure>';
+  }
+  return '<p>此取样无图版。</p>';
 }
 
 function proofContents(proof) {
@@ -35,7 +46,7 @@ function proofContents(proof) {
     '<section><h2>位置与批注</h2>',
     mark ? '<p>位置记号的引用句：' + escape(mark.quote) + '</p>' : '<p>未附位置记号。</p>',
     formatList(notes, note => escape(note.text) + ' <small>（' + escape(note.quoted) + '）</small>'),
-    '</section><section><h2>图版</h2>' + picture(proof.plate) + '</section>',
+    '</section><section><h2>图版</h2>' + picture(proof.plate, proof.edition) + '</section>',
   ].join('');
 }
 

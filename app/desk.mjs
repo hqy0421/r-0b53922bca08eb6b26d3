@@ -165,7 +165,8 @@ export class Desk {
   }
 
   #drawEdition() {
-    this.#sheet = renderSheet(this.$('sheet-host'), this.#parameters, this.#selected, this.#plate.image);
+    this.#sheet = renderSheet(this.$('sheet-host'), this.#parameters, this.#selected);
+    this.#plate.syncEdition(this.#parameters.edition);
     this.#ruler?.attach(this.#sheet);
     showContents(this.$('contents'), this.#parameters.edition);
     this.#drawNotes();
@@ -262,7 +263,7 @@ export class Desk {
   #frameInput = () => ({
     ...this.#parameters,
     sentence: this.#selected,
-    plate: this.#plate.image?.dataset.plate ?? '',
+    plate: this.#plate.currentName,
     box: observeBox(this.#target(), this.#view),
   });
 
@@ -308,7 +309,7 @@ export class Desk {
       selection: this.#selected,
       notes: this.#notes.forProof(this.#parameters.edition, this.#selected),
       bookmark: this.#bookmarks.forPaper(this.#parameters, this.#selected),
-      plate: this.#plate.snapshot(),
+      plate: this.#plate.proof(),
     });
     if (!capture || !this.#runs.capture(capture)) return this.#say('这一帧无法登记。');
     this.#page.action('capture-frame', capture);

@@ -458,6 +458,24 @@ textarea {
   height: auto;
 }
 
+.plate-holder .plate-badge,
+.plate-holder .plate-note {
+  display: block;
+  margin: 4px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.plate-holder .plate-badge {
+  background: #f4e3c2;
+  color: #7a5420;
+}
+
+.plate-holder .plate-note {
+  color: var(--muted);
+}
+
 .plate-slot figcaption {
   padding: 8px 6px 1px;
   font-size: 11px;

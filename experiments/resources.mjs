@@ -1,12 +1,21 @@
 import { readEdition } from '../edition/catalog.mjs';
 
+function note(className, text) {
+  const el = document.createElement('span');
+  if (className) el.className = className;
+  el.textContent = text;
+  return el;
+}
+
 export class PlateJobs {
   #notify;
   #getHolder;
   #stamp = 0;
   #adapter = null;
   #image = null;
+  #meta = null;
   #info = null;
+  #edition = null;
 
   constructor(getHolder, notify) {
     this.#getHolder = getHolder;
@@ -21,43 +30,76 @@ export class PlateJobs {
     return this.#info ? { ...this.#info } : null;
   }
 
+  get currentName() {
+    return this.#image && this.#meta?.edition === this.#edition ? this.#image.dataset.plate : '';
+  }
+
+  syncEdition(edition) {
+    this.#edition = edition;
+    this.#render();
+  }
+
   async show(options, id) {
     const stamp = ++this.#stamp;
     const plate = readEdition(options.edition).plate;
-    this.#info = { stage: 'loading', plate, profile: options.profile, id };
-    this.#placeholder('正在读取图版');
+    this.#info = { stage: 'loading', plate, profile: options.profile, edition: options.edition, id };
+    this.#render();
     this.#notify('plate-request', this.info);
     try {
       this.#adapter ??= await import('../chunks/plate.mjs');
       const image = await this.#adapter.decodePlate(plate, options.profile, id);
       if (stamp !== this.#stamp) return;
       this.#image = image;
-      this.#getHolder()?.replaceChildren(image);
+      this.#meta = { edition: options.edition, plate, profile: options.profile, id };
       this.#info.stage = 'decoded';
+      this.#render();
       this.#notify('plate-ready', { ...this.info, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight });
     } catch {
       if (stamp !== this.#stamp) return;
       this.#info.stage = 'failed';
-      this.#placeholder('未能打开图版，请重试');
+      this.#render();
       this.#notify('plate-error', this.info);
     }
-  }
-
-  #placeholder(label) {
-    this.#image = null;
-    const el = document.createElement('span');
-    el.textContent = label;
-    this.#getHolder()?.replaceChildren(el);
   }
 
   cancel() {
     ++this.#stamp;
     this.#info = null;
-    this.#placeholder('图版可从核样工具打开');
+    this.#meta = null;
+    this.#image = null;
+    this.#render();
   }
 
-  snapshot() {
-    return this.#adapter?.snapshotImage(this.#image) ?? null;
+  proof() {
+    if (this.#image && this.#meta?.edition === this.#edition) {
+      const image = this.#adapter?.snapshotImage(this.#image);
+      if (image) return { status: 'decoded', edition: this.#edition, ...image };
+    }
+    if (this.#info && this.#info.edition === this.#edition && this.#info.stage !== 'decoded') {
+      return { status: 'pending', edition: this.#edition, plate: this.#info.plate, stage: this.#info.stage };
+    }
+    return null;
+  }
+
+  #render() {
+    const holder = this.#getHolder();
+    if (!holder) return;
+    holder.replaceChildren();
+    if (this.#image) {
+      holder.append(this.#image);
+      if (this.#meta && this.#meta.edition !== this.#edition) {
+        const origin = readEdition(this.#meta.edition).label;
+        holder.append(note('plate-badge', '上一版图版 · ' + origin + ' · 非当前版次'));
+      }
+    }
+    if (this.#info?.stage === 'loading') {
+      holder.append(note('plate-note', '正在读取图版 · ' + readEdition(this.#info.edition).label));
+    } else if (this.#info?.stage === 'failed') {
+      holder.append(note('plate-note', '未能打开图版，请重试'));
+    }
+    if (!this.#image && !this.#info) {
+      holder.append(note('', '图版可从核样工具打开'));
+    }
   }
 }
 
